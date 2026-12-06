@@ -1,0 +1,46 @@
+# Arquivos objeto
+*.o
+
+# Executáveis e binários
+*.elf
+*.bin
+*.out
+
+# Arquivos de depuração e compilação
+*.map
+*.dump
+*.dis
+*.d
+*.log
+
+# Diretórios de compilação
+build/
+dist/
+
+# Arquivos temporários e backups
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# VS Code
+.vscode/
+
+# IDEs
+.idea/
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos compactados
+*.zip
+*.tar
+*.tar.gz
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
