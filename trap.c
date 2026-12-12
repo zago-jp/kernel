@@ -1,11 +1,14 @@
 #include "trap.h"
 #include "printf.h"
 #include "timer.h"
+#include "proc.h"
+#include "uart.h"
 
 extern void trap_entry(void);
 
 /* Código de interrupção (scause com bit 63 = 1) */
 #define IRQ_S_TIMER           5
+#define IRQ_S_EXTERNAL        9
 
 /* Códigos de exceção (scause com bit 63 = 0) */
 #define EXC_INST_MISALIGNED   0
@@ -27,18 +30,6 @@ static unsigned long read_scause(void)
     unsigned long val;
     __asm__ volatile("csrr %0, scause" : "=r"(val));
     return val;
-}
-
-static unsigned long read_sepc(void)
-{
-    unsigned long val;
-    __asm__ volatile("csrr %0, sepc" : "=r"(val));
-    return val;
-}
-
-static void write_sepc(unsigned long val)
-{
-    __asm__ volatile("csrw sepc, %0" : : "r"(val));
 }
 
 static unsigned long read_stval(void)
@@ -79,43 +70,36 @@ void trap_init(void)
     write_stvec((unsigned long)trap_entry);
 }
 
-void trap_handler(struct trap_frame *tf)
+/* Trata a causa e devolve o frame que o Assembly deve restaurar. */
+struct trap_frame *trap_handler(struct trap_frame *tf)
 {
-    (void)tf;
     unsigned long scause = read_scause();
-    unsigned long sepc   = read_sepc();
-    unsigned long stval  = read_stval();
-
-    int is_interrupt = (scause >> 63) & 1;
     unsigned long code = scause & ~(1UL << 63);
 
-    if (is_interrupt) {
+    if (scause >> 63) {
         if (code == IRQ_S_TIMER) {
             timer_handle_irq();
+            return proc_schedule(tf);
+        } else if (code == IRQ_S_EXTERNAL) {
+            uart_handle_irq();
         } else {
             kprintf("[trap] interrupcao nao tratada (code=%u)\n",
                     (unsigned int)code);
         }
-        /* Interrupção: NÃO avança sepc; o sret volta para a instrução pausada */
-        return;
+        return tf;
     }
 
-    switch (code) {
-    case EXC_ILLEGAL_INST:
+    /* Somente a sondagem do comando info tem tamanho e destino conhecidos. */
+    if (code == EXC_ILLEGAL_INST && tf->sepc == (unsigned long)trap_probe_mhartid) {
         kprintf("[trap] %s (scause=%u) em sepc=%p\n",
-                exception_name(code), (unsigned int)code, (void *)sepc);
-        /*
-         * Avança sepc em 4 bytes (tamanho da instrução ilegal) para não
-         * reexecutar a mesma instrução em loop infinito ao voltar com sret.
-         */
-        write_sepc(sepc + 4);
-        break;
-
-    default:
-        kprintf("[trap] excecao fatal: %s (scause=%u) em sepc=%p stval=%p\n",
-                exception_name(code), (unsigned int)code,
-                (void *)sepc, (void *)stval);
-        for (;;)
-            __asm__ volatile("wfi");
+                exception_name(code), (unsigned int)code, (void *)tf->sepc);
+        tf->sepc += 4;
+        return tf;
     }
+
+    kprintf("[trap] excecao fatal: %s (scause=%u) em sepc=%p stval=%p\n",
+            exception_name(code), (unsigned int)code,
+            (void *)tf->sepc, (void *)read_stval());
+    for (;;)
+        __asm__ volatile("wfi");
 }

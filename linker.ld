@@ -1,6 +1,13 @@
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
+/* Carregue código e dados em segmentos com permissões distintas. */
+PHDRS
+{
+    text PT_LOAD FLAGS(5);  /* leitura e execução */
+    data PT_LOAD FLAGS(6);  /* leitura e escrita */
+}
+
 SECTIONS
 {
     /*
@@ -13,9 +20,10 @@ SECTIONS
     .text : {
         *(.text.boot)   /* o código de boot vem primeiro */
         *(.text*)
-    }
-    .rodata : { *(.rodata*) }
-    .data   : { *(.data*) }
+    } :text
+    .rodata : { *(.rodata*) *(.srodata*) } :text
+
+    .data ALIGN(4096) : { *(.data*) *(.sdata*) } :data
     .bss : ALIGN(8) {
         __bss_start = .;
 
@@ -25,9 +33,10 @@ SECTIONS
 
         . = ALIGN(8);
         __bss_end = .;
-}
+    } :data
 
-    . = ALIGN(16);
-    . += 16384;         /* pilha de 16 KiB */
-    __stack_top = .;
+    .stack (NOLOAD) : ALIGN(16) {
+        . += 16384;
+        __stack_top = .;
+    } :data
 }

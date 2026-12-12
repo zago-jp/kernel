@@ -1,86 +1,100 @@
+#include "trap.h"
+
     .section .text
     .globl trap_entry
     .balign 4               # stvec em modo Direct exige alinhamento de 4 bytes
 
-# Ponto de entrada de todos os traps (exceções e interrupções) em modo S.
-# Salva os 31 registradores na pilha (trap frame de 32 * 8 = 256 bytes,
-# mantendo o alinhamento de 16 bytes da ABI RISC-V), chama trap_handler(tf),
-# restaura tudo e volta com sret.
+# Monta o frame na pilha interrompida, mantendo o alinhamento da ABI.
 trap_entry:
-    addi    sp, sp, -256
+    addi    sp, sp, -TF_SIZE
 
-    sd      ra,    8(sp)    # x1
-    sd      gp,   24(sp)    # x3
-    sd      tp,   32(sp)    # x4
-    sd      t0,   40(sp)    # x5
-    sd      t1,   48(sp)    # x6
-    sd      t2,   56(sp)    # x7
-    sd      s0,   64(sp)    # x8
-    sd      s1,   72(sp)    # x9
-    sd      a0,   80(sp)    # x10
-    sd      a1,   88(sp)    # x11
-    sd      a2,   96(sp)    # x12
-    sd      a3,  104(sp)    # x13
-    sd      a4,  112(sp)    # x14
-    sd      a5,  120(sp)    # x15
-    sd      a6,  128(sp)    # x16
-    sd      a7,  136(sp)    # x17
-    sd      s2,  144(sp)    # x18
-    sd      s3,  152(sp)    # x19
-    sd      s4,  160(sp)    # x20
-    sd      s5,  168(sp)    # x21
-    sd      s6,  176(sp)    # x22
-    sd      s7,  184(sp)    # x23
-    sd      s8,  192(sp)    # x24
-    sd      s9,  200(sp)    # x25
-    sd      s10, 208(sp)    # x26
-    sd      s11, 216(sp)    # x27
-    sd      t3,  224(sp)    # x28
-    sd      t4,  232(sp)    # x29
-    sd      t5,  240(sp)    # x30
-    sd      t6,  248(sp)    # x31
+    sd      ra , TF_RA(sp)    # x1
+    sd      gp , TF_GP(sp)    # x3
+    sd      tp , TF_TP(sp)    # x4
+    sd      t0 , TF_T0(sp)    # x5
+    sd      t1 , TF_T1(sp)    # x6
+    sd      t2 , TF_T2(sp)    # x7
+    sd      s0 , TF_S0(sp)    # x8
+    sd      s1 , TF_S1(sp)    # x9
+    sd      a0 , TF_A0(sp)    # x10
+    sd      a1 , TF_A1(sp)    # x11
+    sd      a2 , TF_A2(sp)    # x12
+    sd      a3 , TF_A3(sp)    # x13
+    sd      a4 , TF_A4(sp)    # x14
+    sd      a5 , TF_A5(sp)    # x15
+    sd      a6 , TF_A6(sp)    # x16
+    sd      a7 , TF_A7(sp)    # x17
+    sd      s2 , TF_S2(sp)    # x18
+    sd      s3 , TF_S3(sp)    # x19
+    sd      s4 , TF_S4(sp)    # x20
+    sd      s5 , TF_S5(sp)    # x21
+    sd      s6 , TF_S6(sp)    # x22
+    sd      s7 , TF_S7(sp)    # x23
+    sd      s8 , TF_S8(sp)    # x24
+    sd      s9 , TF_S9(sp)    # x25
+    sd      s10, TF_S10(sp)    # x26
+    sd      s11, TF_S11(sp)    # x27
+    sd      t3 , TF_T3(sp)    # x28
+    sd      t4 , TF_T4(sp)    # x29
+    sd      t5 , TF_T5(sp)    # x30
+    sd      t6 , TF_T6(sp)    # x31
 
-    # Só salvamos o sp original agora porque precisamos de um registrador
-    # livre (t0) para recompor (sp + 256) sem destruir o t0 original,
-    # que já foi guardado em 40(sp).
-    addi    t0, sp, 256
-    sd      t0,   16(sp)    # x2 (sp)
+    # t0 já foi salvo. Use-o para recuperar o sp anterior e ler os CSRs.
+    addi    t0, sp, TF_SIZE
+    sd      t0, TF_SP(sp)
+    csrr    t0, sepc
+    sd      t0, TF_SEPC(sp)
+    csrr    t0, sstatus
+    sd      t0, TF_SSTATUS(sp)
 
-    # Chama trap_handler(struct trap_frame *tf) em C
     mv      a0, sp
     call    trap_handler
 
-    # Restaura os registradores salvos
-    ld      ra,    8(sp)
-    ld      gp,   24(sp)
-    ld      tp,   32(sp)
-    ld      t0,   40(sp)
-    ld      t1,   48(sp)
-    ld      t2,   56(sp)
-    ld      s0,   64(sp)
-    ld      s1,   72(sp)
-    ld      a0,   80(sp)
-    ld      a1,   88(sp)
-    ld      a2,   96(sp)
-    ld      a3,  104(sp)
-    ld      a4,  112(sp)
-    ld      a5,  120(sp)
-    ld      a6,  128(sp)
-    ld      a7,  136(sp)
-    ld      s2,  144(sp)
-    ld      s3,  152(sp)
-    ld      s4,  160(sp)
-    ld      s5,  168(sp)
-    ld      s6,  176(sp)
-    ld      s7,  184(sp)
-    ld      s8,  192(sp)
-    ld      s9,  200(sp)
-    ld      s10, 208(sp)
-    ld      s11, 216(sp)
-    ld      t3,  224(sp)
-    ld      t4,  232(sp)
-    ld      t5,  240(sp)
-    ld      t6,  248(sp)
+    # O retorno aponta para o frame escolhido. SIE só volta em sret.
+    mv      sp, a0
+    ld      t0, TF_SEPC(sp)
+    csrw    sepc, t0
+    ld      t0, TF_SSTATUS(sp)
+    andi    t0, t0, ~SSTATUS_SIE
+    csrw    sstatus, t0
 
-    addi    sp, sp, 256
+    ld      ra , TF_RA(sp)
+    ld      gp , TF_GP(sp)
+    ld      tp , TF_TP(sp)
+    ld      t0 , TF_T0(sp)
+    ld      t1 , TF_T1(sp)
+    ld      t2 , TF_T2(sp)
+    ld      s0 , TF_S0(sp)
+    ld      s1 , TF_S1(sp)
+    ld      a0 , TF_A0(sp)
+    ld      a1 , TF_A1(sp)
+    ld      a2 , TF_A2(sp)
+    ld      a3 , TF_A3(sp)
+    ld      a4 , TF_A4(sp)
+    ld      a5 , TF_A5(sp)
+    ld      a6 , TF_A6(sp)
+    ld      a7 , TF_A7(sp)
+    ld      s2 , TF_S2(sp)
+    ld      s3 , TF_S3(sp)
+    ld      s4 , TF_S4(sp)
+    ld      s5 , TF_S5(sp)
+    ld      s6 , TF_S6(sp)
+    ld      s7 , TF_S7(sp)
+    ld      s8 , TF_S8(sp)
+    ld      s9 , TF_S9(sp)
+    ld      s10, TF_S10(sp)
+    ld      s11, TF_S11(sp)
+    ld      t3 , TF_T3(sp)
+    ld      t4 , TF_T4(sp)
+    ld      t5 , TF_T5(sp)
+    ld      t6 , TF_T6(sp)
+
+    # O último acesso ao frame repõe a pilha do processo.
+    ld      sp, TF_SP(sp)
     sret
+
+    .globl trap_probe_mhartid
+trap_probe_mhartid:
+    # O símbolo marca exatamente a instrução de 4 bytes da sondagem.
+    csrr    a0, mhartid
+    ret
