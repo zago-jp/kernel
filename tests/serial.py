@@ -50,6 +50,8 @@ def boot(number):
             expect(b"Sair")
             elapsed = time.monotonic() - begin
             print(f"BOOT {number} shell A B ticks procs Snake {elapsed:.3f}s", flush=True)
+            if not 0.75 <= elapsed < 2:
+                raise RuntimeError("cadência inesperada no Snake")
             send(b"q")
             expect(b"ros3> ")
             send(b"halt\n")

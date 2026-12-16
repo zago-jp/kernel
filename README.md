@@ -22,3 +22,7 @@ flowchart TD
 ```
 
 A estrutura de 272 bytes preserva o alinhamento de 16 bytes. O código C confere offsets em compilação. O assembly restaura sp por último e mantém SIE desligado até sret. Os frames iniciais de A e B usam SPP e SPIE. A rotação é shell, A, B e shell. Não há isolamento de memória entre essas tarefas.
+
+## Cadência do Snake
+
+O primeiro teste serial obteve 3,003 s entre os dois primeiros desenhos em cada um dos três boots. Com três tarefas e uma fatia de um segundo, o shell só recuperava a CPU a cada três segundos. Durante o jogo o timer usa fatias de 20 ms. O relógio em segundos deriva do contador de hardware. Ao sair, a fatia volta a um segundo. O teste aceita entre 0,75 s e menos de 2 s de tempo de parede para tolerar variações do host.
