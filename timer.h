@@ -5,6 +5,7 @@
 
 /* Agenda o primeiro tick e liga as interrupções de timer no modo S */
 void timer_init(void);
+void timer_game_mode(int active);
 
 /* Chamado por trap_handler a cada interrupção de timer do supervisor */
 void timer_handle_irq(void);

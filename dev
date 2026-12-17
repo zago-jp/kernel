@@ -27,4 +27,4 @@ fi
 
 # -u evita arquivos pertencentes ao root no Linux
 exec $ENGINE run --rm $TTY $USER_ARGS --name $NAME \
-    -v "$PWD":/work -p 1234:1234 $IMAGE "$@"
+    -v "$PWD":/work $IMAGE "$@"

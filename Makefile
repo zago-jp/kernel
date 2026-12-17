@@ -37,12 +37,12 @@ QEMU = qemu-system-riscv64 -machine virt -nographic -kernel kernel.elf
 run: kernel.elf
 	$(QEMU)
 
-# Espera o GDB na porta 1234; em outro terminal: ./dev make -C kernel gdb
+# Espera o GDB na porta 1234; em outro terminal: ./dev make gdb
 debug: kernel.elf
-	$(QEMU) -s -S
+	$(QEMU) -gdb tcp:127.0.0.1:1234 -S
 
 gdb:
-	gdb-multiarch kernel.elf -ex "target remote :1234"
+	gdb-multiarch kernel.elf -ex "target remote 127.0.0.1:1234"
 
 disasm: kernel.elf
 	$(OBJDUMP) -d kernel.elf
@@ -50,4 +50,7 @@ disasm: kernel.elf
 clean:
 	rm -f *.o kernel.elf
 
-.PHONY: all run debug gdb disasm clean
+test: kernel.elf
+	python3 tests/serial.py
+
+.PHONY: test all run debug gdb disasm clean

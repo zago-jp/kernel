@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         binutils-riscv64-unknown-elf \
         qemu-system-misc \
         gdb-multiarch \
-        make \
+        python3 opensbi make \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /work

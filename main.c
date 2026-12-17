@@ -119,7 +119,9 @@ int main(unsigned long hartid, void *dtb)
             sbi_reboot();
         } else if (str_eq(cmd, "snake")) {
             uart_demo_quiet(1);
+            timer_game_mode(1);
             snake_run();
+            timer_game_mode(0);
             uart_demo_quiet(0);
         } else {
             kprintf("Comando desconhecido: '%s'. Digite 'help'.\n", cmd);
